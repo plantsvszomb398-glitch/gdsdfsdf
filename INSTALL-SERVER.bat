@@ -17,15 +17,10 @@ if errorlevel 1 (
 )
 
 for /f "tokens=3" %%V in ('java -version 2^>^&1 ^| findstr /i "version"') do set "JAVA_VERSION=%%~V"
+for /f "tokens=1 delims=." %%M in ("%JAVA_VERSION%") do set "JAVA_MAJOR=%%M"
 echo Detected Java: %JAVA_VERSION%
-echo %JAVA_VERSION% | findstr /b "25 26 27 28 29" >nul
-if errorlevel 1 (
-  echo.
-  echo ERROR: Minecraft 26.3 requires Java 25 or newer.
-  echo Install Temurin 25 or newer, then run this again.
-  pause
-  exit /b 1
-)
+if not defined JAVA_MAJOR goto :badJava
+if %JAVA_MAJOR% LSS 25 goto :badJava
 
 set "SERVER_URL=https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar"
 set "EXPECTED_SHA1=33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c"
@@ -67,21 +62,24 @@ if not exist "server.properties" (
   >>"server.properties" echo spawn-protection=16
 )
 
-if not exist "eula.txt" (
-  echo.
-  echo Minecraft EULA:
-  echo https://www.minecraft.net/eula
-  echo.
-  echo Read the EULA before continuing.
-  set /p "ACCEPT=Do you agree to the Minecraft EULA? Type Y to accept: "
-  if /i not "%ACCEPT%"=="Y" (
-    echo EULA not accepted. Nothing will be started.
-    pause
-    exit /b 0
-  )
-  >"eula.txt" echo eula=true
-)
+if not exist "eula.txt" goto :askEula
+goto :eulaDone
 
+:askEula
+echo.
+echo Minecraft EULA:
+echo https://www.minecraft.net/eula
+echo.
+echo Read the EULA before continuing.
+set /p "ACCEPT=Do you agree to the Minecraft EULA? Type Y to accept: "
+if /i not "%ACCEPT%"=="Y" (
+  echo EULA not accepted. Nothing will be started.
+  pause
+  exit /b 0
+)
+>"eula.txt" echo eula=true
+
+:eulaDone
 echo.
 echo Install complete.
 echo Keep whitelist enabled. Add your friend's Java username in the server console:
@@ -89,3 +87,11 @@ echo whitelist add FRIENDS_JAVA_USERNAME
 echo.
 echo Run START-SERVER.bat when ready.
 pause
+exit /b 0
+
+:badJava
+echo.
+echo ERROR: Minecraft 26.3 requires Java 25 or newer.
+echo Install Temurin 25 or newer, then run this again.
+pause
+exit /b 1
